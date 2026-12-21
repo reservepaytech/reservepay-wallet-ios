@@ -1,0 +1,35 @@
+name: PR Title
+
+on:
+  pull_request:
+    types: [ opened, edited, synchronize, reopened ]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check PR title format
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          fail() {
+            echo "::error title=Invalid PR title::$1"
+            echo "Expected format: 'Type: summary in imperative mood [ISSUE-ID]', e.g. 'Fix: handle empty cart [PE-1234]'"
+            echo "- Type must be one of: Feature, Chore, Fix"
+            echo "- Summary must start with a lowercase verb in imperative mood (e.g. add, fix, remove)"
+            echo "- Summary must not end with a period"
+            echo "- Issue IDs, if any, go at the end in square brackets"
+            exit 1
+          }
+
+          [[ "$PR_TITLE" =~ ^(Feature|Chore|Fix):\  ]] || fail "Title must start with 'Feature: ', 'Chore: ' or 'Fix: '"
+
+          summary="${PR_TITLE#*: }"
+          [[ "$summary" =~ ^[a-z] ]] || fail "Summary must start with a lowercase verb in imperative mood"
+          [[ "$summary" != *. ]] || fail "Summary must not end with a period"
+          [[ ! "$summary" =~ \([A-Z]+-[0-9]+\) ]] || fail "Issue IDs must use square brackets, e.g. [PE-1234]"
+
+          if [[ "$summary" =~ \[[A-Z]+-[0-9]+\] ]]; then
+            [[ "$summary" =~ ^[^][]+[^\ ](\ \[[A-Z]+-[0-9]+\])+$ ]] || fail "Issue IDs must be at the end of the title, e.g. [PE-1234]"
+          fi
